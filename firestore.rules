@@ -1,0 +1,733 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 4.1: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Hardened Global Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedEmail() && request.auth.token.email == 'vintagebokeh@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedEmail() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwner(userId) {
+      return isVerifiedEmail() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string &&
+        id.size() >= 1 &&
+        id.size() <= 128 &&
+        id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidLongId(id) {
+      return id is string &&
+        id.size() >= 1 &&
+        id.size() <= 160 &&
+        id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidModelId(modelId) {
+      return modelId is string &&
+        modelId.size() >= 1 &&
+        modelId.size() <= 100 &&
+        modelId.matches('^[a-zA-Z0-9._\\-]+$');
+    }
+
+    function isValidDateKey(dateKey) {
+      return dateKey is string &&
+        dateKey.size() == 10 &&
+        dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() >= 3 &&
+        email.size() <= 256;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidAdminMarker(data) {
+      return data.keys().hasAll(['uid', 'email', 'grantedBy', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'grantedBy', 'createdAt']) &&
+        isValidId(data.uid) &&
+        isValidEmail(data.email) &&
+        isValidId(data.grantedBy) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidMemberProfile(data) {
+      return data.keys().hasAll([
+          'uid',
+          'email',
+          'displayName',
+          'role',
+          'status',
+          'dailyTokenLimit',
+          'dailyRequestLimit',
+          'dailyAudioMinutesLimit',
+          'totalRequests',
+          'totalTokens',
+          'totalAudioSeconds',
+          'lastActiveAt',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'email',
+          'displayName',
+          'photoURL',
+          'role',
+          'status',
+          'dailyTokenLimit',
+          'dailyRequestLimit',
+          'dailyAudioMinutesLimit',
+          'totalRequests',
+          'totalTokens',
+          'totalAudioSeconds',
+          'lastActiveAt',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        isValidEmail(data.email) &&
+        data.displayName is string &&
+        data.displayName.size() >= 1 &&
+        data.displayName.size() <= 120 &&
+        (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 1024)) &&
+        data.role in ['admin', 'member'] &&
+        data.status in ['active', 'suspended'] &&
+        data.dailyTokenLimit is number && data.dailyTokenLimit >= 0 && data.dailyTokenLimit <= 100000000 &&
+        data.dailyRequestLimit is number && data.dailyRequestLimit >= 0 && data.dailyRequestLimit <= 100000 &&
+        data.dailyAudioMinutesLimit is number && data.dailyAudioMinutesLimit >= 0 && data.dailyAudioMinutesLimit <= 10000 &&
+        data.totalRequests is number && data.totalRequests >= 0 &&
+        data.totalTokens is number && data.totalTokens >= 0 &&
+        data.totalAudioSeconds is number && data.totalAudioSeconds >= 0 &&
+        data.lastActiveAt is timestamp &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTranscriptSession(data) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'title',
+          'sourceType',
+          'mode',
+          'reviewStatus',
+          'durationSec',
+          'wordCount',
+          'detectedLanguages',
+          'segments',
+          'exportHistory',
+          'createdAtMs',
+          'updatedAtMs',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'title',
+          'sourceType',
+          'sourceUrl',
+          'mode',
+          'reviewStatus',
+          'durationSec',
+          'wordCount',
+          'detectedLanguages',
+          'fileName',
+          'mimeType',
+          'segments',
+          'summary',
+          'exportHistory',
+          'createdAtMs',
+          'updatedAtMs',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 300 &&
+        data.sourceType in ['upload', 'mic', 'url'] &&
+        (!('sourceUrl' in data) || (data.sourceUrl is string && data.sourceUrl.size() <= 1000)) &&
+        data.mode in ['standard', 'diarize', 'clean_thai'] &&
+        data.reviewStatus in ['needs_review', 'verified'] &&
+        data.durationSec is number && data.durationSec >= 0 && data.durationSec <= 86400 &&
+        data.wordCount is number && data.wordCount >= 0 && data.wordCount <= 500000 &&
+        data.detectedLanguages is list && data.detectedLanguages.size() <= 10 &&
+        (data.detectedLanguages.size() == 0 || data.detectedLanguages[0] is string) &&
+        (!('fileName' in data) || (data.fileName is string && data.fileName.size() <= 300)) &&
+        (!('mimeType' in data) || (data.mimeType is string && data.mimeType.size() <= 100)) &&
+        data.segments is list && data.segments.size() <= 2000 &&
+        (data.segments.size() == 0 || data.segments[0] is map) &&
+        (!('summary' in data) || data.summary is map) &&
+        data.exportHistory is list && data.exportHistory.size() <= 100 &&
+        (data.exportHistory.size() == 0 || data.exportHistory[0] is map) &&
+        data.createdAtMs is number && data.createdAtMs > 0 &&
+        data.updatedAtMs is number && data.updatedAtMs > 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTtsClip(data) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'title',
+          'mode',
+          'voiceName',
+          'stylePrompt',
+          'script',
+          'createdAtMs',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'title',
+          'mode',
+          'voiceName',
+          'secondaryVoiceName',
+          'stylePrompt',
+          'script',
+          'secondaryScript',
+          'speaker1Name',
+          'speaker2Name',
+          'createdAtMs',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.mode in ['single', 'dialogue'] &&
+        data.voiceName is string && data.voiceName.size() >= 1 && data.voiceName.size() <= 64 &&
+        (!('secondaryVoiceName' in data) || (data.secondaryVoiceName is string && data.secondaryVoiceName.size() <= 64)) &&
+        data.stylePrompt is string && data.stylePrompt.size() <= 500 &&
+        data.script is string && data.script.size() >= 1 && data.script.size() <= 12000 &&
+        (!('secondaryScript' in data) || (data.secondaryScript is string && data.secondaryScript.size() <= 12000)) &&
+        (!('speaker1Name' in data) || (data.speaker1Name is string && data.speaker1Name.size() <= 80)) &&
+        (!('speaker2Name' in data) || (data.speaker2Name is string && data.speaker2Name.size() <= 80)) &&
+        data.createdAtMs is number && data.createdAtMs > 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSystemQuotaConfig(data) {
+      return data.keys().hasAll([
+          'id',
+          'tierName',
+          'dailySystemTokenLimit',
+          'dailySystemRequestLimit',
+          'dailySystemAudioMinutesLimit',
+          'defaultMemberDailyTokens',
+          'defaultMemberDailyRequests',
+          'defaultMemberDailyAudioMinutes',
+          'alertThresholdPct',
+          'updatedByUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'tierName',
+          'dailySystemTokenLimit',
+          'dailySystemRequestLimit',
+          'dailySystemAudioMinutesLimit',
+          'defaultMemberDailyTokens',
+          'defaultMemberDailyRequests',
+          'defaultMemberDailyAudioMinutes',
+          'alertThresholdPct',
+          'sttModel',
+          'youtubeModel',
+          'analysisModel',
+          'liveModel',
+          'ttsModel',
+          'updatedByUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.tierName is string && data.tierName.size() >= 1 && data.tierName.size() <= 100 &&
+        data.dailySystemTokenLimit is number && data.dailySystemTokenLimit >= 1000 && data.dailySystemTokenLimit <= 1000000000 &&
+        data.dailySystemRequestLimit is number && data.dailySystemRequestLimit >= 1 && data.dailySystemRequestLimit <= 10000000 &&
+        data.dailySystemAudioMinutesLimit is number && data.dailySystemAudioMinutesLimit >= 1 && data.dailySystemAudioMinutesLimit <= 1000000 &&
+        data.defaultMemberDailyTokens is number && data.defaultMemberDailyTokens >= 0 && data.defaultMemberDailyTokens <= 100000000 &&
+        data.defaultMemberDailyRequests is number && data.defaultMemberDailyRequests >= 0 && data.defaultMemberDailyRequests <= 100000 &&
+        data.defaultMemberDailyAudioMinutes is number && data.defaultMemberDailyAudioMinutes >= 0 && data.defaultMemberDailyAudioMinutes <= 10000 &&
+        data.alertThresholdPct is number && data.alertThresholdPct >= 1 && data.alertThresholdPct <= 100 &&
+        (!('sttModel' in data) || isValidModelId(data.sttModel)) &&
+        (!('youtubeModel' in data) || isValidModelId(data.youtubeModel)) &&
+        (!('analysisModel' in data) || isValidModelId(data.analysisModel)) &&
+        (!('liveModel' in data) || isValidModelId(data.liveModel)) &&
+        (!('ttsModel' in data) || isValidModelId(data.ttsModel)) &&
+        isValidId(data.updatedByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDailySystemStats(data) {
+      return data.keys().hasAll([
+          'dateKey',
+          'totalRequests',
+          'totalTokens',
+          'promptTokens',
+          'candidatesTokens',
+          'totalAudioSeconds',
+          'rateLimitHits',
+          'lastModelUsed',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'dateKey',
+          'totalRequests',
+          'totalTokens',
+          'promptTokens',
+          'candidatesTokens',
+          'totalAudioSeconds',
+          'rateLimitHits',
+          'lastModelUsed',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidDateKey(data.dateKey) &&
+        data.totalRequests is number && data.totalRequests >= 0 &&
+        data.totalTokens is number && data.totalTokens >= 0 &&
+        data.promptTokens is number && data.promptTokens >= 0 &&
+        data.candidatesTokens is number && data.candidatesTokens >= 0 &&
+        data.totalAudioSeconds is number && data.totalAudioSeconds >= 0 &&
+        data.rateLimitHits is number && data.rateLimitHits >= 0 &&
+        data.lastModelUsed is string && data.lastModelUsed.size() <= 120 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDailyMemberUsage(data) {
+      return data.keys().hasAll([
+          'id',
+          'dateKey',
+          'uid',
+          'email',
+          'displayName',
+          'requestsCount',
+          'tokensUsed',
+          'promptTokens',
+          'candidatesTokens',
+          'audioSeconds',
+          'rateLimitHits',
+          'lastAction',
+          'lastModelUsed',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'dateKey',
+          'uid',
+          'email',
+          'displayName',
+          'requestsCount',
+          'tokensUsed',
+          'promptTokens',
+          'candidatesTokens',
+          'audioSeconds',
+          'rateLimitHits',
+          'lastAction',
+          'lastModelUsed',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidLongId(data.id) &&
+        isValidDateKey(data.dateKey) &&
+        isValidId(data.uid) &&
+        isValidEmail(data.email) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.requestsCount is number && data.requestsCount >= 0 &&
+        data.tokensUsed is number && data.tokensUsed >= 0 &&
+        data.promptTokens is number && data.promptTokens >= 0 &&
+        data.candidatesTokens is number && data.candidatesTokens >= 0 &&
+        data.audioSeconds is number && data.audioSeconds >= 0 &&
+        data.rateLimitHits is number && data.rateLimitHits >= 0 &&
+        data.lastAction is string && data.lastAction.size() <= 64 &&
+        data.lastModelUsed is string && data.lastModelUsed.size() <= 120 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUsageEventLog(data) {
+      return data.keys().hasAll([
+          'id',
+          'dateKey',
+          'uid',
+          'email',
+          'displayName',
+          'action',
+          'model',
+          'promptTokens',
+          'candidatesTokens',
+          'totalTokens',
+          'audioSeconds',
+          'status',
+          'createdAtMs',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'dateKey',
+          'uid',
+          'email',
+          'displayName',
+          'action',
+          'model',
+          'promptTokens',
+          'candidatesTokens',
+          'totalTokens',
+          'audioSeconds',
+          'status',
+          'createdAtMs',
+          'createdAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidDateKey(data.dateKey) &&
+        isValidId(data.uid) &&
+        isValidEmail(data.email) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.action in ['stt_file', 'stt_url', 'stt_live', 'analyze', 'tts'] &&
+        data.model is string && data.model.size() >= 1 && data.model.size() <= 120 &&
+        data.promptTokens is number && data.promptTokens >= 0 &&
+        data.candidatesTokens is number && data.candidatesTokens >= 0 &&
+        data.totalTokens is number && data.totalTokens >= 0 &&
+        data.audioSeconds is number && data.audioSeconds >= 0 &&
+        data.status in ['ok', 'rate_limited', 'error'] &&
+        data.createdAtMs is number && data.createdAtMs > 0 &&
+        data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Admins allowlist
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(uid) &&
+        isAdmin() &&
+        isValidAdminMarker(incoming()) &&
+        incoming().uid == uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(uid) && isAdmin() && uid != request.auth.uid;
+    }
+
+    // 2. Members (PII isolated to owner + admin)
+    match /members/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isVerifiedEmail() && (
+        isBootstrappedAdmin() ||
+        existing().uid == request.auth.uid
+      );
+      allow create: if isValidId(uid) &&
+        isOwner(uid) &&
+        isValidMemberProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().email == request.auth.token.email &&
+        (incoming().role == 'member' || isBootstrappedAdmin()) &&
+        incoming().status == 'active' &&
+        incoming().dailyTokenLimit == 0 &&
+        incoming().dailyRequestLimit == 0 &&
+        incoming().dailyAudioMinutesLimit == 0 &&
+        incoming().totalRequests == 0 &&
+        incoming().totalTokens == 0 &&
+        incoming().totalAudioSeconds == 0 &&
+        incoming().lastActiveAt == request.time &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(uid) &&
+        isValidMemberProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            isOwner(uid) &&
+            existing().status == 'active' &&
+            incoming().role == existing().role &&
+            incoming().status == existing().status &&
+            incoming().dailyTokenLimit == existing().dailyTokenLimit &&
+            incoming().dailyRequestLimit == existing().dailyRequestLimit &&
+            incoming().dailyAudioMinutesLimit == existing().dailyAudioMinutesLimit && (
+              // Action: update profile details
+              incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'lastActiveAt', 'updatedAt']) ||
+              // Action: record usage totals
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly(['totalRequests', 'totalTokens', 'totalAudioSeconds', 'lastActiveAt', 'updatedAt']) &&
+                incoming().totalRequests >= existing().totalRequests &&
+                incoming().totalTokens >= existing().totalTokens &&
+                incoming().totalAudioSeconds >= existing().totalAudioSeconds &&
+                incoming().lastActiveAt == request.time
+              )
+            )
+          )
+        );
+      allow delete: if isValidId(uid) && isAdmin() && uid != request.auth.uid;
+    }
+
+    // 3. Transcript Sessions (member-isolated cross-device sync)
+    match /sessions/{sessionId} {
+      allow get: if isValidId(sessionId) &&
+        isVerifiedEmail() &&
+        (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedEmail() && (
+        isBootstrappedAdmin() ||
+        existing().ownerId == request.auth.uid
+      );
+      allow create: if isValidId(sessionId) &&
+        isVerifiedEmail() &&
+        isValidTranscriptSession(incoming()) &&
+        incoming().id == sessionId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(sessionId) &&
+        isVerifiedEmail() &&
+        isValidTranscriptSession(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title',
+              'reviewStatus',
+              'durationSec',
+              'wordCount',
+              'detectedLanguages',
+              'segments',
+              'summary',
+              'exportHistory',
+              'updatedAtMs',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(sessionId) &&
+        isVerifiedEmail() &&
+        (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // 4. TTS Clips Metadata (member-isolated)
+    match /tts_clips/{clipId} {
+      allow get: if isValidId(clipId) &&
+        isVerifiedEmail() &&
+        (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedEmail() && (
+        isBootstrappedAdmin() ||
+        existing().ownerId == request.auth.uid
+      );
+      allow create: if isValidId(clipId) &&
+        isVerifiedEmail() &&
+        isValidTtsClip(incoming()) &&
+        incoming().id == clipId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(clipId) &&
+        isVerifiedEmail() &&
+        isValidTtsClip(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(clipId) &&
+        isVerifiedEmail() &&
+        (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // 5. System Quota Configuration (Admin managed, non-PII readable by signed-in members)
+    match /system_config/{configId} {
+      allow get: if isValidId(configId) && isVerifiedEmail();
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(configId) &&
+        isAdmin() &&
+        isValidSystemQuotaConfig(incoming()) &&
+        incoming().id == configId &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(configId) &&
+        isAdmin() &&
+        isValidSystemQuotaConfig(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'tierName',
+          'dailySystemTokenLimit',
+          'dailySystemRequestLimit',
+          'dailySystemAudioMinutesLimit',
+          'defaultMemberDailyTokens',
+          'defaultMemberDailyRequests',
+          'defaultMemberDailyAudioMinutes',
+          'alertThresholdPct',
+          'sttModel',
+          'youtubeModel',
+          'analysisModel',
+          'liveModel',
+          'ttsModel',
+          'updatedByUid',
+          'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // 6. Daily System Aggregate Stats (zero PII)
+    match /system_stats/{dateKey} {
+      allow get: if isValidDateKey(dateKey) && isVerifiedEmail();
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidDateKey(dateKey) &&
+        isVerifiedEmail() &&
+        isValidDailySystemStats(incoming()) &&
+        incoming().dateKey == dateKey &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidDateKey(dateKey) &&
+        isVerifiedEmail() &&
+        isValidDailySystemStats(incoming()) &&
+        incoming().dateKey == existing().dateKey &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'totalRequests',
+              'totalTokens',
+              'promptTokens',
+              'candidatesTokens',
+              'totalAudioSeconds',
+              'rateLimitHits',
+              'lastModelUsed',
+              'updatedAt'
+            ]) &&
+            incoming().totalRequests >= existing().totalRequests &&
+            incoming().totalTokens >= existing().totalTokens &&
+            incoming().promptTokens >= existing().promptTokens &&
+            incoming().candidatesTokens >= existing().candidatesTokens &&
+            incoming().totalAudioSeconds >= existing().totalAudioSeconds &&
+            incoming().rateLimitHits >= existing().rateLimitHits
+          )
+        );
+      allow delete: if false;
+    }
+
+    // 7. Daily Member Usage Ledger ({dateKey}_{uid})
+    match /daily_usage/{usageId} {
+      allow get: if isValidLongId(usageId) &&
+        isVerifiedEmail() &&
+        (existing().uid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedEmail() && (
+        isBootstrappedAdmin() ||
+        existing().uid == request.auth.uid
+      );
+      allow create: if isValidLongId(usageId) &&
+        isVerifiedEmail() &&
+        isValidDailyMemberUsage(incoming()) &&
+        incoming().id == usageId &&
+        incoming().uid == request.auth.uid &&
+        incoming().email == request.auth.token.email &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidLongId(usageId) &&
+        isVerifiedEmail() &&
+        isValidDailyMemberUsage(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().dateKey == existing().dateKey &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            existing().uid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName',
+              'requestsCount',
+              'tokensUsed',
+              'promptTokens',
+              'candidatesTokens',
+              'audioSeconds',
+              'rateLimitHits',
+              'lastAction',
+              'lastModelUsed',
+              'updatedAt'
+            ]) &&
+            incoming().requestsCount >= existing().requestsCount &&
+            incoming().tokensUsed >= existing().tokensUsed &&
+            incoming().promptTokens >= existing().promptTokens &&
+            incoming().candidatesTokens >= existing().candidatesTokens &&
+            incoming().audioSeconds >= existing().audioSeconds &&
+            incoming().rateLimitHits >= existing().rateLimitHits
+          )
+        );
+      allow delete: if isValidLongId(usageId) && isAdmin();
+    }
+
+    // 8. Usage Audit Logs (immutable append-only per member)
+    match /usage_logs/{logId} {
+      allow get: if isValidId(logId) &&
+        isVerifiedEmail() &&
+        (existing().uid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedEmail() && (
+        isBootstrappedAdmin() ||
+        existing().uid == request.auth.uid
+      );
+      allow create: if isValidId(logId) &&
+        isVerifiedEmail() &&
+        isValidUsageEventLog(incoming()) &&
+        incoming().id == logId &&
+        incoming().uid == request.auth.uid &&
+        incoming().email == request.auth.token.email &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(logId) && isAdmin();
+    }
+  }
+}

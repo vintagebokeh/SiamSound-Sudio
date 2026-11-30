@@ -1,0 +1,6 @@
+{
+  "name": "SiamSound Studio",
+  "description": "Thai-first speech-to-text studio with live transcription, speaker diarization, pre-export review dashboard, Word/PDF/TXT export, and text-to-speech.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

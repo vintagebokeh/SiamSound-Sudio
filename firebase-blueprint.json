@@ -1,0 +1,652 @@
+{
+  "entities": {
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Explicit administrator membership record keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 256
+        },
+        "grantedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "grantedBy", "createdAt"]
+    },
+    "MemberProfile": {
+      "title": "MemberProfile",
+      "description": "Registered studio member profile, role, access status, and custom daily quota overrides.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 256
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 1024
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "member"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "suspended"]
+        },
+        "dailyTokenLimit": {
+          "type": "number"
+        },
+        "dailyRequestLimit": {
+          "type": "number"
+        },
+        "dailyAudioMinutesLimit": {
+          "type": "number"
+        },
+        "totalRequests": {
+          "type": "number"
+        },
+        "totalTokens": {
+          "type": "number"
+        },
+        "totalAudioSeconds": {
+          "type": "number"
+        },
+        "lastActiveAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "role",
+        "status",
+        "dailyTokenLimit",
+        "dailyRequestLimit",
+        "dailyAudioMinutesLimit",
+        "totalRequests",
+        "totalTokens",
+        "totalAudioSeconds",
+        "lastActiveAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TranscriptSessionDoc": {
+      "title": "TranscriptSessionDoc",
+      "description": "Cloud-synced Thai Speech-to-Text transcript session isolated per member.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["upload", "mic", "url"]
+        },
+        "sourceUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["standard", "diarize", "clean_thai"]
+        },
+        "reviewStatus": {
+          "type": "string",
+          "enum": ["needs_review", "verified"]
+        },
+        "durationSec": {
+          "type": "number"
+        },
+        "wordCount": {
+          "type": "number"
+        },
+        "detectedLanguages": {
+          "type": "array"
+        },
+        "fileName": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "mimeType": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "segments": {
+          "type": "array"
+        },
+        "summary": {
+          "type": "object"
+        },
+        "exportHistory": {
+          "type": "array"
+        },
+        "createdAtMs": {
+          "type": "number"
+        },
+        "updatedAtMs": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "title",
+        "sourceType",
+        "mode",
+        "reviewStatus",
+        "durationSec",
+        "wordCount",
+        "detectedLanguages",
+        "segments",
+        "exportHistory",
+        "createdAtMs",
+        "updatedAtMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TtsClipDoc": {
+      "title": "TtsClipDoc",
+      "description": "Cloud-synced Text-to-Speech script and voice metadata isolated per member.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["single", "dialogue"]
+        },
+        "voiceName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "secondaryVoiceName": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "stylePrompt": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "script": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 12000
+        },
+        "secondaryScript": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "speaker1Name": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "speaker2Name": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdAtMs": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "title",
+        "mode",
+        "voiceName",
+        "stylePrompt",
+        "script",
+        "createdAtMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SystemQuotaConfig": {
+      "title": "SystemQuotaConfig",
+      "description": "Admin-configured API Tier daily system credit pool and default per-member allowances.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tierName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "dailySystemTokenLimit": {
+          "type": "number"
+        },
+        "dailySystemRequestLimit": {
+          "type": "number"
+        },
+        "dailySystemAudioMinutesLimit": {
+          "type": "number"
+        },
+        "defaultMemberDailyTokens": {
+          "type": "number"
+        },
+        "defaultMemberDailyRequests": {
+          "type": "number"
+        },
+        "defaultMemberDailyAudioMinutes": {
+          "type": "number"
+        },
+        "alertThresholdPct": {
+          "type": "number"
+        },
+        "sttModel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "pattern": "^[a-zA-Z0-9._\\-]+$",
+          "description": "Primary Gemini model for uploaded audio and URL speech-to-text transcription."
+        },
+        "youtubeModel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "pattern": "^[a-zA-Z0-9._\\-]+$",
+          "description": "Primary Gemini model for native YouTube fallback transcription."
+        },
+        "analysisModel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "pattern": "^[a-zA-Z0-9._\\-]+$",
+          "description": "Primary Gemini model for Thai proofreading and executive summary generation."
+        },
+        "liveModel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "pattern": "^[a-zA-Z0-9._\\-]+$",
+          "description": "Primary Gemini model for real-time live microphone transcription."
+        },
+        "ttsModel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "pattern": "^[a-zA-Z0-9._\\-]+$",
+          "description": "Primary Gemini model for Text-to-Speech audio synthesis."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "tierName",
+        "dailySystemTokenLimit",
+        "dailySystemRequestLimit",
+        "dailySystemAudioMinutesLimit",
+        "defaultMemberDailyTokens",
+        "defaultMemberDailyRequests",
+        "defaultMemberDailyAudioMinutes",
+        "alertThresholdPct",
+        "updatedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DailySystemStats": {
+      "title": "DailySystemStats",
+      "description": "Aggregated non-PII daily API usage across the entire system.",
+      "type": "object",
+      "properties": {
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 16,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "totalRequests": {
+          "type": "number"
+        },
+        "totalTokens": {
+          "type": "number"
+        },
+        "promptTokens": {
+          "type": "number"
+        },
+        "candidatesTokens": {
+          "type": "number"
+        },
+        "totalAudioSeconds": {
+          "type": "number"
+        },
+        "rateLimitHits": {
+          "type": "number"
+        },
+        "lastModelUsed": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "dateKey",
+        "totalRequests",
+        "totalTokens",
+        "promptTokens",
+        "candidatesTokens",
+        "totalAudioSeconds",
+        "rateLimitHits",
+        "lastModelUsed",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DailyMemberUsage": {
+      "title": "DailyMemberUsage",
+      "description": "Daily usage record per member for Admin monitoring and quota enforcement.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 16,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 256
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "requestsCount": {
+          "type": "number"
+        },
+        "tokensUsed": {
+          "type": "number"
+        },
+        "promptTokens": {
+          "type": "number"
+        },
+        "candidatesTokens": {
+          "type": "number"
+        },
+        "audioSeconds": {
+          "type": "number"
+        },
+        "rateLimitHits": {
+          "type": "number"
+        },
+        "lastAction": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "lastModelUsed": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "dateKey",
+        "uid",
+        "email",
+        "displayName",
+        "requestsCount",
+        "tokensUsed",
+        "promptTokens",
+        "candidatesTokens",
+        "audioSeconds",
+        "rateLimitHits",
+        "lastAction",
+        "lastModelUsed",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UsageEventLog": {
+      "title": "UsageEventLog",
+      "description": "Immutable per-request audit log of Gemini API calls and token consumption.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 16,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 256
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "action": {
+          "type": "string",
+          "enum": ["stt_file", "stt_url", "stt_live", "analyze", "tts"]
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "promptTokens": {
+          "type": "number"
+        },
+        "candidatesTokens": {
+          "type": "number"
+        },
+        "totalTokens": {
+          "type": "number"
+        },
+        "audioSeconds": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ok", "rate_limited", "error"]
+        },
+        "createdAtMs": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "dateKey",
+        "uid",
+        "email",
+        "displayName",
+        "action",
+        "model",
+        "promptTokens",
+        "candidatesTokens",
+        "totalTokens",
+        "audioSeconds",
+        "status",
+        "createdAtMs",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Trusted admin allowlist records."
+    },
+    "/members/{uid}": {
+      "schema": { "$ref": "#/entities/MemberProfile" },
+      "description": "Member profile, status, role, and quota overrides."
+    },
+    "/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/TranscriptSessionDoc" },
+      "description": "Member-isolated Speech-to-Text transcript sessions synced across devices."
+    },
+    "/tts_clips/{clipId}": {
+      "schema": { "$ref": "#/entities/TtsClipDoc" },
+      "description": "Member-isolated Text-to-Speech clip metadata synced across devices."
+    },
+    "/system_config/{configId}": {
+      "schema": { "$ref": "#/entities/SystemQuotaConfig" },
+      "description": "System-wide API Tier daily quota pool and defaults (Admin managed)."
+    },
+    "/system_stats/{dateKey}": {
+      "schema": { "$ref": "#/entities/DailySystemStats" },
+      "description": "Non-PII daily aggregate API token, request, and audio minute counters."
+    },
+    "/daily_usage/{usageId}": {
+      "schema": { "$ref": "#/entities/DailyMemberUsage" },
+      "description": "Per-member daily usage ledger keyed as {dateKey}_{uid}."
+    },
+    "/usage_logs/{logId}": {
+      "schema": { "$ref": "#/entities/UsageEventLog" },
+      "description": "Immutable per-call audit trail of Gemini API consumption."
+    }
+  }
+}
